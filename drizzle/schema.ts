@@ -1,22 +1,25 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { int, mysqlEnum, mysqlTable, text, timestamp, varchar, decimal, boolean, bigint } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
  */
 export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
   role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
+  // Location preferences
+  latitude: decimal("latitude", { precision: 10, scale: 7 }),
+  longitude: decimal("longitude", { precision: 10, scale: 7 }),
+  city: varchar("city", { length: 100 }),
+  state: varchar("state", { length: 100 }),
+  country: varchar("country", { length: 100 }),
+  searchRadius: int("searchRadius").default(50), // Default 50 miles
+  // Notification preferences
+  emailNotifications: boolean("emailNotifications").default(true),
+  pushNotifications: boolean("pushNotifications").default(true),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
@@ -25,4 +28,155 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+/**
+ * Comedians table - stores comedian profiles
+ */
+export const comedians = mysqlTable("comedians", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  slug: varchar("slug", { length: 255 }).notNull().unique(),
+  bio: text("bio"),
+  imageUrl: text("imageUrl"),
+  // Social media links
+  websiteUrl: text("websiteUrl"),
+  twitterUrl: text("twitterUrl"),
+  instagramUrl: text("instagramUrl"),
+  youtubeUrl: text("youtubeUrl"),
+  tiktokUrl: text("tiktokUrl"),
+  // Virality metrics (for hotlist feature)
+  socialScore: int("socialScore").default(0), // Aggregate engagement score
+  followerCount: int("followerCount").default(0), // Platform followers
+  trendingScore: int("trendingScore").default(0), // Recent engagement boost
+  isVerified: boolean("isVerified").default(false),
+  isFeatured: boolean("isFeatured").default(false),
+  isUpcoming: boolean("isUpcoming").default(false), // Up-and-coming talent flag
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Comedian = typeof comedians.$inferSelect;
+export type InsertComedian = typeof comedians.$inferInsert;
+
+/**
+ * Venues table - stores venue information with geolocation
+ */
+export const venues = mysqlTable("venues", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  slug: varchar("slug", { length: 255 }).notNull().unique(),
+  address: text("address"),
+  city: varchar("city", { length: 100 }).notNull(),
+  state: varchar("state", { length: 100 }),
+  country: varchar("country", { length: 100 }).default("USA"),
+  postalCode: varchar("postalCode", { length: 20 }),
+  latitude: decimal("latitude", { precision: 10, scale: 7 }).notNull(),
+  longitude: decimal("longitude", { precision: 10, scale: 7 }).notNull(),
+  capacity: int("capacity"),
+  imageUrl: text("imageUrl"),
+  websiteUrl: text("websiteUrl"),
+  phone: varchar("phone", { length: 20 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Venue = typeof venues.$inferSelect;
+export type InsertVenue = typeof venues.$inferInsert;
+
+/**
+ * Events table - stores comedy show events
+ */
+export const events = mysqlTable("events", {
+  id: int("id").autoincrement().primaryKey(),
+  title: varchar("title", { length: 255 }).notNull(),
+  slug: varchar("slug", { length: 255 }).notNull().unique(),
+  description: text("description"),
+  comedianId: int("comedianId").notNull(),
+  venueId: int("venueId").notNull(),
+  // Event timing (stored as UTC timestamps)
+  eventDate: bigint("eventDate", { mode: "number" }).notNull(), // Unix timestamp ms
+  doorsOpen: bigint("doorsOpen", { mode: "number" }), // Unix timestamp ms
+  endTime: bigint("endTime", { mode: "number" }), // Unix timestamp ms
+  // Ticket information
+  ticketUrl: text("ticketUrl"), // External ticket link
+  ticketProvider: varchar("ticketProvider", { length: 50 }), // ticketmaster, eventbrite, etc.
+  minPrice: decimal("minPrice", { precision: 10, scale: 2 }),
+  maxPrice: decimal("maxPrice", { precision: 10, scale: 2 }),
+  ticketsAvailable: boolean("ticketsAvailable").default(true),
+  isSoldOut: boolean("isSoldOut").default(false),
+  // Event metadata
+  imageUrl: text("imageUrl"),
+  ageRestriction: varchar("ageRestriction", { length: 10 }).default("18+"),
+  status: mysqlEnum("status", ["scheduled", "cancelled", "postponed", "completed"]).default("scheduled"),
+  isFeatured: boolean("isFeatured").default(false),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Event = typeof events.$inferSelect;
+export type InsertEvent = typeof events.$inferInsert;
+
+/**
+ * User follows - tracks which comedians users follow
+ */
+export const userFollows = mysqlTable("userFollows", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  comedianId: int("comedianId").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type UserFollow = typeof userFollows.$inferSelect;
+export type InsertUserFollow = typeof userFollows.$inferInsert;
+
+/**
+ * Ticket purchases - tracks user ticket purchase history
+ */
+export const ticketPurchases = mysqlTable("ticketPurchases", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  eventId: int("eventId").notNull(),
+  purchaseDate: bigint("purchaseDate", { mode: "number" }).notNull(), // Unix timestamp ms
+  quantity: int("quantity").default(1),
+  totalPrice: decimal("totalPrice", { precision: 10, scale: 2 }),
+  ticketProvider: varchar("ticketProvider", { length: 50 }),
+  confirmationCode: varchar("confirmationCode", { length: 100 }),
+  status: mysqlEnum("status", ["pending", "confirmed", "cancelled", "refunded"]).default("confirmed"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type TicketPurchase = typeof ticketPurchases.$inferSelect;
+export type InsertTicketPurchase = typeof ticketPurchases.$inferInsert;
+
+/**
+ * Notifications - stores user notifications
+ */
+export const notifications = mysqlTable("notifications", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  type: mysqlEnum("type", ["new_event", "reminder", "price_drop", "sold_out", "system"]).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  message: text("message").notNull(),
+  eventId: int("eventId"),
+  comedianId: int("comedianId"),
+  isRead: boolean("isRead").default(false),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Notification = typeof notifications.$inferSelect;
+export type InsertNotification = typeof notifications.$inferInsert;
+
+/**
+ * Event reminders - stores user-set reminders for events
+ */
+export const eventReminders = mysqlTable("eventReminders", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  eventId: int("eventId").notNull(),
+  reminderDate: bigint("reminderDate", { mode: "number" }).notNull(), // Unix timestamp ms
+  isSent: boolean("isSent").default(false),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type EventReminder = typeof eventReminders.$inferSelect;
+export type InsertEventReminder = typeof eventReminders.$inferInsert;
