@@ -9,6 +9,8 @@ import {
   InsertTicketPurchase, ticketPurchases,
   InsertNotification, notifications,
   InsertEventReminder, eventReminders,
+  InsertProfileClaimRequest, profileClaimRequests,
+  InsertComedianProfileEdit, comedianProfileEdits,
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
@@ -769,4 +771,206 @@ export async function getAdminStats() {
     venues: venueCount?.count || 0,
     upcomingEvents: upcomingEventCount?.count || 0,
   };
+}
+
+
+// ============ PROFILE CLAIM OPERATIONS ============
+
+export async function createProfileClaimRequest(claim: InsertProfileClaimRequest) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(profileClaimRequests).values(claim);
+  return result[0].insertId;
+}
+
+export async function getProfileClaimRequestById(id: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(profileClaimRequests).where(eq(profileClaimRequests.id, id)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function getProfileClaimRequestsByUser(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    claim: profileClaimRequests,
+    comedian: comedians,
+  })
+    .from(profileClaimRequests)
+    .leftJoin(comedians, eq(profileClaimRequests.comedianId, comedians.id))
+    .where(eq(profileClaimRequests.userId, userId))
+    .orderBy(desc(profileClaimRequests.createdAt));
+}
+
+export async function getPendingProfileClaimRequests() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    claim: profileClaimRequests,
+    comedian: comedians,
+    user: users,
+  })
+    .from(profileClaimRequests)
+    .leftJoin(comedians, eq(profileClaimRequests.comedianId, comedians.id))
+    .leftJoin(users, eq(profileClaimRequests.userId, users.id))
+    .where(eq(profileClaimRequests.status, 'pending'))
+    .orderBy(asc(profileClaimRequests.createdAt));
+}
+
+export async function updateProfileClaimRequest(id: number, data: Partial<InsertProfileClaimRequest>) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(profileClaimRequests).set(data).where(eq(profileClaimRequests.id, id));
+}
+
+export async function approveProfileClaim(claimId: number, adminId: number) {
+  const db = await getDb();
+  if (!db) return false;
+
+  const claim = await getProfileClaimRequestById(claimId);
+  if (!claim || claim.status !== 'pending') return false;
+
+  // Update claim status
+  await db.update(profileClaimRequests).set({
+    status: 'approved',
+    reviewedBy: adminId,
+    reviewedAt: new Date(),
+  }).where(eq(profileClaimRequests.id, claimId));
+
+  // Update comedian profile to link to user
+  await db.update(comedians).set({
+    ownerId: claim.userId,
+    isClaimedProfile: true,
+    claimVerifiedAt: new Date(),
+  }).where(eq(comedians.id, claim.comedianId));
+
+  return true;
+}
+
+export async function rejectProfileClaim(claimId: number, adminId: number, notes?: string) {
+  const db = await getDb();
+  if (!db) return false;
+
+  await db.update(profileClaimRequests).set({
+    status: 'rejected',
+    reviewedBy: adminId,
+    reviewedAt: new Date(),
+    verificationNotes: notes,
+  }).where(eq(profileClaimRequests.id, claimId));
+
+  return true;
+}
+
+export async function getComedianByOwnerId(userId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(comedians).where(eq(comedians.ownerId, userId)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function getClaimedProfiles() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    comedian: comedians,
+    owner: users,
+  })
+    .from(comedians)
+    .leftJoin(users, eq(comedians.ownerId, users.id))
+    .where(eq(comedians.isClaimedProfile, true))
+    .orderBy(desc(comedians.claimVerifiedAt));
+}
+
+// ============ COMEDIAN PROFILE EDIT AUDIT LOG ============
+
+export async function logProfileEdit(edit: InsertComedianProfileEdit) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(comedianProfileEdits).values(edit);
+  return result[0].insertId;
+}
+
+export async function getProfileEditHistory(comedianId: number, limit: number = 50) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    edit: comedianProfileEdits,
+    user: users,
+  })
+    .from(comedianProfileEdits)
+    .leftJoin(users, eq(comedianProfileEdits.userId, users.id))
+    .where(eq(comedianProfileEdits.comedianId, comedianId))
+    .orderBy(desc(comedianProfileEdits.createdAt))
+    .limit(limit);
+}
+
+// ============ COMEDIAN SELF-UPDATE (for claimed profiles) ============
+
+export async function updateComedianAsOwner(
+  comedianId: number,
+  userId: number,
+  updates: Partial<InsertComedian>
+) {
+  const db = await getDb();
+  if (!db) return { success: false, error: 'Database not available' };
+
+  // Verify ownership
+  const comedian = await getComedianById(comedianId);
+  if (!comedian) return { success: false, error: 'Comedian not found' };
+  if (comedian.ownerId !== userId) return { success: false, error: 'Not authorized to edit this profile' };
+
+  // Log each field change
+  for (const [field, newValue] of Object.entries(updates)) {
+    const oldValue = comedian[field as keyof typeof comedian];
+    if (oldValue !== newValue) {
+      await logProfileEdit({
+        comedianId,
+        userId,
+        fieldName: field,
+        oldValue: oldValue ? String(oldValue) : null,
+        newValue: newValue ? String(newValue) : null,
+      });
+    }
+  }
+
+  // Calculate profile completeness
+  const completeness = calculateProfileCompleteness({ ...comedian, ...updates });
+  updates.profileCompleteness = completeness;
+
+  // Update the profile
+  await db.update(comedians).set(updates).where(eq(comedians.id, comedianId));
+
+  return { success: true };
+}
+
+function calculateProfileCompleteness(comedian: Partial<Comedian>): number {
+  const fields = [
+    'name', 'bio', 'imageUrl', 'websiteUrl', 'twitterUrl', 'instagramUrl',
+    'youtubeUrl', 'podcastUrl', 'podcastName', 'books', 'specials', 'tvSpecials',
+    'hometown', 'birthYear', 'debutYear', 'genres', 'featuredVideos',
+    'imdbUrl', 'merchUrl', 'newsletterUrl'
+  ];
+  
+  let filled = 0;
+  for (const field of fields) {
+    const value = comedian[field as keyof typeof comedian];
+    if (value && value !== '' && value !== '[]' && value !== 'null') {
+      filled++;
+    }
+  }
+  
+  return Math.round((filled / fields.length) * 100);
+}
+
+export async function searchUnclaimedComedians(search: string, limit: number = 10) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(comedians)
+    .where(and(
+      like(comedians.name, `%${search}%`),
+      eq(comedians.isClaimedProfile, false)
+    ))
+    .orderBy(desc(comedians.followerCount))
+    .limit(limit);
 }

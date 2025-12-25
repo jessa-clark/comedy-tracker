@@ -745,6 +745,159 @@ const automationRouter = router({
     }),
 });
 
+// ============ COMEDIAN PORTAL ROUTER ============
+// Self-service portal for comedians to manage their profiles (like IMDb Pro)
+const comedianPortalRouter = router({
+  // Search for unclaimed profiles
+  searchUnclaimed: protectedProcedure
+    .input(z.object({ search: z.string().min(2) }))
+    .query(async ({ input }) => {
+      return db.searchUnclaimedComedians(input.search);
+    }),
+
+  // Submit a claim request for a profile
+  submitClaim: protectedProcedure
+    .input(z.object({
+      comedianId: z.number(),
+      verificationMethod: z.enum(['social_media', 'email', 'document']),
+      verificationProof: z.string(),
+      contactEmail: z.string().email(),
+      contactPhone: z.string().optional(),
+      managementCompany: z.string().optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      // Check if user already has a claimed profile
+      const existingProfile = await db.getComedianByOwnerId(ctx.user.id);
+      if (existingProfile) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'You already have a claimed profile' });
+      }
+
+      // Check if comedian exists and is not already claimed
+      const comedian = await db.getComedianById(input.comedianId);
+      if (!comedian) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Comedian not found' });
+      }
+      if (comedian.isClaimedProfile) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'This profile has already been claimed' });
+      }
+
+      const id = await db.createProfileClaimRequest({
+        userId: ctx.user.id,
+        comedianId: input.comedianId,
+        verificationMethod: input.verificationMethod,
+        verificationProof: input.verificationProof,
+        contactEmail: input.contactEmail,
+        contactPhone: input.contactPhone || null,
+        managementCompany: input.managementCompany || null,
+      });
+
+      return { id, message: 'Claim request submitted successfully. We will review it shortly.' };
+    }),
+
+  // Get user's claim requests
+  getMyClaims: protectedProcedure.query(async ({ ctx }) => {
+    return db.getProfileClaimRequestsByUser(ctx.user.id);
+  }),
+
+  // Get user's claimed profile (if any)
+  getMyProfile: protectedProcedure.query(async ({ ctx }) => {
+    return db.getComedianByOwnerId(ctx.user.id);
+  }),
+
+  // Update own profile (for claimed profiles only)
+  updateMyProfile: protectedProcedure
+    .input(z.object({
+      bio: z.string().optional(),
+      imageUrl: z.string().optional(),
+      websiteUrl: z.string().optional(),
+      twitterUrl: z.string().optional(),
+      instagramUrl: z.string().optional(),
+      youtubeUrl: z.string().optional(),
+      tiktokUrl: z.string().optional(),
+      facebookUrl: z.string().optional(),
+      podcastUrl: z.string().optional(),
+      podcastName: z.string().optional(),
+      podcastAppleUrl: z.string().optional(),
+      podcastSpotifyUrl: z.string().optional(),
+      podcastRssUrl: z.string().optional(),
+      podcastDescription: z.string().optional(),
+      books: z.string().optional(), // JSON string
+      newsletterUrl: z.string().optional(),
+      merchUrl: z.string().optional(),
+      bookingUrl: z.string().optional(),
+      imdbUrl: z.string().optional(),
+      wikipediaUrl: z.string().optional(),
+      spotifyUrl: z.string().optional(),
+      netflixUrl: z.string().optional(),
+      patreonUrl: z.string().optional(),
+      coursesUrl: z.string().optional(),
+      actingCredits: z.string().optional(), // JSON string
+      writingCredits: z.string().optional(), // JSON string
+      featuredVideos: z.string().optional(), // JSON string
+      hometown: z.string().optional(),
+      birthYear: z.number().optional(),
+      debutYear: z.number().optional(),
+      genres: z.string().optional(), // JSON string
+      awards: z.string().optional(), // JSON string
+      specials: z.string().optional(), // JSON string
+      tvSpecials: z.string().optional(), // JSON string
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const myProfile = await db.getComedianByOwnerId(ctx.user.id);
+      if (!myProfile) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'You do not have a claimed profile' });
+      }
+
+      const result = await db.updateComedianAsOwner(myProfile.id, ctx.user.id, input);
+      if (!result.success) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: result.error });
+      }
+
+      return { success: true };
+    }),
+
+  // Get profile edit history
+  getEditHistory: protectedProcedure.query(async ({ ctx }) => {
+    const myProfile = await db.getComedianByOwnerId(ctx.user.id);
+    if (!myProfile) {
+      return [];
+    }
+    return db.getProfileEditHistory(myProfile.id);
+  }),
+
+  // Admin: Get pending claims
+  getPendingClaims: adminProcedure.query(async () => {
+    return db.getPendingProfileClaimRequests();
+  }),
+
+  // Admin: Approve a claim
+  approveClaim: adminProcedure
+    .input(z.object({ claimId: z.number() }))
+    .mutation(async ({ ctx, input }) => {
+      const success = await db.approveProfileClaim(input.claimId, ctx.user.id);
+      if (!success) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Could not approve claim' });
+      }
+      return { success: true };
+    }),
+
+  // Admin: Reject a claim
+  rejectClaim: adminProcedure
+    .input(z.object({ claimId: z.number(), notes: z.string().optional() }))
+    .mutation(async ({ ctx, input }) => {
+      const success = await db.rejectProfileClaim(input.claimId, ctx.user.id, input.notes);
+      if (!success) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Could not reject claim' });
+      }
+      return { success: true };
+    }),
+
+  // Admin: Get all claimed profiles
+  getClaimedProfiles: adminProcedure.query(async () => {
+    return db.getClaimedProfiles();
+  }),
+});
+
 export const appRouter = router({
   system: systemRouter,
   auth: router({
@@ -761,6 +914,7 @@ export const appRouter = router({
   user: userRouter,
   admin: adminRouter,
   automation: automationRouter,
+  comedianPortal: comedianPortalRouter,
 });
 
 export type AppRouter = typeof appRouter;

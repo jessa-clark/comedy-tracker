@@ -34,6 +34,8 @@ import {
   Music,
   Tv,
   BookOpen,
+  Book,
+  Headphones,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -54,6 +56,21 @@ interface Special {
   title: string;
   year: number;
   platform: string;
+}
+
+interface TvSpecial {
+  title: string;
+  year: number;
+  network: string;
+  streamingUrl?: string;
+}
+
+interface Book {
+  title: string;
+  coverUrl?: string;
+  amazonUrl?: string;
+  year: number;
+  type: string;
 }
 
 export default function ComedianProfile() {
@@ -150,6 +167,12 @@ export default function ComedianProfile() {
     : [];
   const awards: string[] = comedian.awards 
     ? JSON.parse(comedian.awards) 
+    : [];
+  const tvSpecials: TvSpecial[] = comedian.tvSpecials
+    ? JSON.parse(comedian.tvSpecials)
+    : [];
+  const books: Book[] = comedian.books
+    ? JSON.parse(comedian.books)
     : [];
 
   // Social media links
@@ -303,9 +326,11 @@ export default function ComedianProfile() {
       <section className="py-8">
         <div className="container">
           <Tabs defaultValue="shows" className="space-y-6">
-            <TabsList className="grid w-full max-w-md grid-cols-4">
+            <TabsList className="grid w-full max-w-3xl grid-cols-6">
               <TabsTrigger value="shows">Shows</TabsTrigger>
               <TabsTrigger value="videos">Videos</TabsTrigger>
+              <TabsTrigger value="specials">Specials</TabsTrigger>
+              <TabsTrigger value="books">Books</TabsTrigger>
               <TabsTrigger value="about">About</TabsTrigger>
               <TabsTrigger value="links">Links</TabsTrigger>
             </TabsList>
@@ -396,22 +421,23 @@ export default function ComedianProfile() {
               )}
             </TabsContent>
 
-            {/* About Tab */}
-            <TabsContent value="about" className="space-y-6">
+            {/* Specials Tab */}
+            <TabsContent value="specials" className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Specials */}
-                {specials.length > 0 && (
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2">
-                        <Tv className="w-5 h-5 text-primary" />
-                        Comedy Specials
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
+                {/* Streaming Specials */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Film className="w-5 h-5 text-primary" />
+                      Streaming Specials
+                    </CardTitle>
+                    <CardDescription>Netflix, Amazon Prime, HBO Max, YouTube, etc.</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {specials.length > 0 ? (
                       <ul className="space-y-3">
                         {specials.map((special, index) => (
-                          <li key={index} className="flex items-center justify-between">
+                          <li key={index} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
                             <div>
                               <p className="font-medium">{special.title}</p>
                               <p className="text-sm text-muted-foreground">{special.platform}</p>
@@ -420,10 +446,153 @@ export default function ComedianProfile() {
                           </li>
                         ))}
                       </ul>
-                    </CardContent>
-                  </Card>
-                )}
+                    ) : (
+                      <p className="text-muted-foreground text-center py-4">No streaming specials listed yet.</p>
+                    )}
+                  </CardContent>
+                </Card>
 
+                {/* TV Specials */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Tv className="w-5 h-5 text-primary" />
+                      TV Specials
+                    </CardTitle>
+                    <CardDescription>Network television specials</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {tvSpecials.length > 0 ? (
+                      <ul className="space-y-3">
+                        {tvSpecials.map((special, index) => (
+                          <li key={index} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
+                            <div className="flex-1">
+                              <p className="font-medium">{special.title}</p>
+                              <p className="text-sm text-muted-foreground">{special.network}</p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline">{special.year}</Badge>
+                              {special.streamingUrl && (
+                                <a href={special.streamingUrl} target="_blank" rel="noopener noreferrer">
+                                  <Button variant="ghost" size="sm">
+                                    <ExternalLink className="w-4 h-4" />
+                                  </Button>
+                                </a>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-muted-foreground text-center py-4">No TV specials listed yet.</p>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Podcast Section */}
+              {(comedian.podcastName || comedian.podcastUrl) && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Headphones className="w-5 h-5 text-purple-500" />
+                      Podcast
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex flex-col md:flex-row gap-6">
+                      <div className="flex-1">
+                        <h3 className="text-xl font-semibold mb-2">{comedian.podcastName || 'Podcast'}</h3>
+                        {comedian.podcastDescription && (
+                          <p className="text-muted-foreground mb-4">{comedian.podcastDescription}</p>
+                        )}
+                        <div className="flex flex-wrap gap-2">
+                          {comedian.podcastUrl && (
+                            <a href={comedian.podcastUrl} target="_blank" rel="noopener noreferrer">
+                              <Button variant="outline" size="sm" className="gap-2">
+                                <Globe className="w-4 h-4" />
+                                Website
+                              </Button>
+                            </a>
+                          )}
+                          {comedian.podcastAppleUrl && (
+                            <a href={comedian.podcastAppleUrl} target="_blank" rel="noopener noreferrer">
+                              <Button variant="outline" size="sm" className="gap-2">
+                                <Podcast className="w-4 h-4" />
+                                Apple Podcasts
+                              </Button>
+                            </a>
+                          )}
+                          {comedian.podcastSpotifyUrl && (
+                            <a href={comedian.podcastSpotifyUrl} target="_blank" rel="noopener noreferrer">
+                              <Button variant="outline" size="sm" className="gap-2">
+                                <Music className="w-4 h-4 text-green-500" />
+                                Spotify
+                              </Button>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </TabsContent>
+
+            {/* Books Tab */}
+            <TabsContent value="books" className="space-y-6">
+              <div className="flex items-center gap-3 mb-6">
+                <Book className="w-6 h-6 text-primary" />
+                <h2 className="text-2xl font-bold">Books & Publications</h2>
+              </div>
+
+              {books.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {books.map((book, index) => (
+                    <Card key={index} className="overflow-hidden">
+                      {book.coverUrl && (
+                        <div className="aspect-[2/3] bg-muted">
+                          <img
+                            src={book.coverUrl}
+                            alt={book.title}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      )}
+                      <CardContent className="p-4">
+                        <h3 className="font-semibold text-lg mb-1">{book.title}</h3>
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground mb-3">
+                          <Badge variant="secondary">{book.year}</Badge>
+                          <span className="capitalize">{book.type}</span>
+                        </div>
+                        {book.amazonUrl && (
+                          <a href={book.amazonUrl} target="_blank" rel="noopener noreferrer">
+                            <Button variant="outline" size="sm" className="w-full gap-2">
+                              <ShoppingBag className="w-4 h-4" />
+                              Buy on Amazon
+                            </Button>
+                          </a>
+                        )}
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <Card>
+                  <CardContent className="py-12 text-center">
+                    <Book className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                    <h3 className="font-semibold text-lg mb-2">No Books Yet</h3>
+                    <p className="text-muted-foreground">
+                      {comedian.name} hasn't published any books yet. Check back later!
+                    </p>
+                  </CardContent>
+                </Card>
+              )}
+            </TabsContent>
+
+            {/* About Tab */}
+            <TabsContent value="about" className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Awards */}
                 {awards.length > 0 && (
                   <Card>

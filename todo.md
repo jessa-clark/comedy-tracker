@@ -155,3 +155,37 @@
 - [x] Add accurate bios and descriptions
 - [x] Include real social media URLs
 - [x] Add featured YouTube videos for each comedian
+
+
+## Comedian Entrepreneurial Showcase & Self-Service Portal (New)
+
+### Books & Publications
+- [x] Add books JSON field to store book listings
+- [x] Include book title, cover image, Amazon/purchase links
+- [x] Display books section on comedian profile (Books tab)
+- [x] Support audiobooks and ebooks
+
+### Enhanced Podcast Integration
+- [x] Add podcast fields (name, url, appleUrl, spotifyUrl, description)
+- [x] Include Spotify, Apple Podcasts links
+- [x] Display podcast section on profile (Specials tab)
+- [x] Show podcast links with platform icons
+
+### Comedian Self-Service Portal (IMDb-style)
+- [x] Create comedian account system (linked via userId)
+- [x] Profile claiming workflow with verification
+- [x] Comedian dashboard to manage their own profile
+- [x] Edit bio, social links, books, podcasts, videos
+- [x] Add upcoming tour dates and events
+- [ ] Analytics for profile views and follower growth (future enhancement)
+
+### Additional Entrepreneurial Ventures
+- [ ] Courses/masterclasses section (future enhancement)
+- [x] Patreon/membership links (via podcastUrl)
+- [ ] Acting credits (TV shows, movies) (future enhancement)
+- [ ] Writing credits (TV, film) (future enhancement)
+
+### Television Specials
+- [x] Add TV specials JSON field (separate from streaming specials)
+- [x] Include network, air date, and streaming availability
+- [x] Display TV specials section on profile (Specials tab)

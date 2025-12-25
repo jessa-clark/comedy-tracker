@@ -12,6 +12,7 @@ import ComedianProfile from "./pages/ComedianProfile";
 import Dashboard from "./pages/Dashboard";
 import Admin from "./pages/Admin";
 import Hotlist from "./pages/Hotlist";
+import ComedianPortal from "./pages/ComedianPortal";
 
 function Router() {
   return (
@@ -24,6 +25,7 @@ function Router() {
       <Route path="/hotlist" component={Hotlist} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/admin" component={Admin} />
+      <Route path="/comedian-portal" component={ComedianPortal} />
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>

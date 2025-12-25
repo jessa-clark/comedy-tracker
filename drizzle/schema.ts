@@ -44,9 +44,16 @@ export const comedians = mysqlTable("comedians", {
   youtubeUrl: text("youtubeUrl"),
   tiktokUrl: text("tiktokUrl"),
   facebookUrl: text("facebookUrl"),
-  // Additional links
+  // Podcast information (enhanced)
   podcastUrl: text("podcastUrl"), // Link to podcast (Spotify, Apple, etc.)
   podcastName: varchar("podcastName", { length: 255 }), // Name of their podcast
+  podcastAppleUrl: text("podcastAppleUrl"), // Apple Podcasts link
+  podcastSpotifyUrl: text("podcastSpotifyUrl"), // Spotify Podcasts link
+  podcastRssUrl: text("podcastRssUrl"), // RSS feed URL
+  podcastDescription: text("podcastDescription"), // Podcast description
+  // Books & Publications
+  books: text("books"), // JSON: [{"title": "...", "coverUrl": "...", "amazonUrl": "...", "year": 2023, "type": "book|audiobook|ebook"}]
+  // Additional links
   newsletterUrl: text("newsletterUrl"), // Newsletter/mailing list signup
   merchUrl: text("merchUrl"), // Merchandise store
   bookingUrl: text("bookingUrl"), // Booking/agent contact
@@ -54,6 +61,11 @@ export const comedians = mysqlTable("comedians", {
   wikipediaUrl: text("wikipediaUrl"), // Wikipedia page
   spotifyUrl: text("spotifyUrl"), // Spotify artist page (for specials)
   netflixUrl: text("netflixUrl"), // Netflix specials page
+  // Entrepreneurial ventures
+  patreonUrl: text("patreonUrl"), // Patreon/membership page
+  coursesUrl: text("coursesUrl"), // Online courses/masterclass
+  actingCredits: text("actingCredits"), // JSON: [{"title": "...", "year": 2023, "role": "...", "type": "movie|tv"}]
+  writingCredits: text("writingCredits"), // JSON: [{"title": "...", "year": 2023, "type": "movie|tv|book"}]
   // Featured videos (JSON array of YouTube video IDs)
   featuredVideos: text("featuredVideos"), // JSON: [{"id": "abc123", "title": "Best Set"}]
   // Additional profile info
@@ -63,6 +75,12 @@ export const comedians = mysqlTable("comedians", {
   genres: text("genres"), // JSON array: ["observational", "dark", "political"]
   awards: text("awards"), // JSON array of awards
   specials: text("specials"), // JSON array: [{"title": "...", "year": 2023, "platform": "Netflix"}]
+  tvSpecials: text("tvSpecials"), // JSON array: [{"title": "...", "year": 2023, "network": "HBO", "streamingUrl": "..."}]
+  // Comedian account linking (for self-service portal)
+  ownerId: int("ownerId"), // Links to users table - the comedian who owns this profile
+  isClaimedProfile: boolean("isClaimedProfile").default(false), // Whether profile is claimed by comedian
+  claimVerifiedAt: timestamp("claimVerifiedAt"), // When the claim was verified
+  profileCompleteness: int("profileCompleteness").default(0), // 0-100 percentage
   // Virality metrics (for hotlist feature)
   socialScore: int("socialScore").default(0), // Aggregate engagement score
   followerCount: int("followerCount").default(0), // Platform followers
@@ -200,3 +218,46 @@ export const eventReminders = mysqlTable("eventReminders", {
 
 export type EventReminder = typeof eventReminders.$inferSelect;
 export type InsertEventReminder = typeof eventReminders.$inferInsert;
+
+
+/**
+ * Profile claim requests - for comedians to claim their profiles
+ */
+export const profileClaimRequests = mysqlTable("profileClaimRequests", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(), // User requesting the claim
+  comedianId: int("comedianId").notNull(), // Profile being claimed
+  status: mysqlEnum("status", ["pending", "approved", "rejected"]).default("pending").notNull(),
+  // Verification information
+  verificationMethod: varchar("verificationMethod", { length: 50 }), // social_media, email, document
+  verificationProof: text("verificationProof"), // Link to social post, email domain, etc.
+  verificationNotes: text("verificationNotes"), // Admin notes
+  // Contact info provided by claimant
+  contactEmail: varchar("contactEmail", { length: 320 }),
+  contactPhone: varchar("contactPhone", { length: 20 }),
+  managementCompany: varchar("managementCompany", { length: 255 }),
+  // Timestamps
+  reviewedBy: int("reviewedBy"), // Admin who reviewed
+  reviewedAt: timestamp("reviewedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ProfileClaimRequest = typeof profileClaimRequests.$inferSelect;
+export type InsertProfileClaimRequest = typeof profileClaimRequests.$inferInsert;
+
+/**
+ * Comedian profile edits - audit log for profile changes by comedians
+ */
+export const comedianProfileEdits = mysqlTable("comedianProfileEdits", {
+  id: int("id").autoincrement().primaryKey(),
+  comedianId: int("comedianId").notNull(),
+  userId: int("userId").notNull(), // Who made the edit
+  fieldName: varchar("fieldName", { length: 100 }).notNull(),
+  oldValue: text("oldValue"),
+  newValue: text("newValue"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type ComedianProfileEdit = typeof comedianProfileEdits.$inferSelect;
+export type InsertComedianProfileEdit = typeof comedianProfileEdits.$inferInsert;

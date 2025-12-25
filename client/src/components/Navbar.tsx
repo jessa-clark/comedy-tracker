@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Link, useLocation } from "wouter";
-import { Menu, X, Bell, Mic2, Calendar, Users, TrendingUp, LayoutDashboard, Settings } from "lucide-react";
+import { Menu, X, Bell, Mic2, Calendar, Users, TrendingUp, LayoutDashboard, Settings, UserCircle } from "lucide-react";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 
@@ -97,6 +97,12 @@ export function Navbar() {
                       <DropdownMenuItem className="cursor-pointer">
                         <LayoutDashboard className="mr-2 h-4 w-4" />
                         Dashboard
+                      </DropdownMenuItem>
+                    </Link>
+                    <Link href="/comedian-portal">
+                      <DropdownMenuItem className="cursor-pointer">
+                        <UserCircle className="mr-2 h-4 w-4" />
+                        Comedian Portal
                       </DropdownMenuItem>
                     </Link>
                     {user?.role === "admin" && (

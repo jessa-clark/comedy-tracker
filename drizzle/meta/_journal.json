@@ -22,6 +22,20 @@
       "when": 1766680230010,
       "tag": "0002_volatile_vector",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1766681400396,
+      "tag": "0003_uneven_firebrand",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1766681435876,
+      "tag": "0004_lumpy_the_watchers",
+      "breakpoints": true
     }
   ]
 }

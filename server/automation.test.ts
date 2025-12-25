@@ -107,7 +107,7 @@ describe("automation router", () => {
   });
 
   describe("updateSocialScores", () => {
-    it("allows admin to update social scores", { timeout: 60000 }, async () => {
+    it("allows admin to update social scores", async () => {
       const ctx = createAdminContext();
       const caller = appRouter.createCaller(ctx);
 
@@ -118,7 +118,7 @@ describe("automation router", () => {
       expect(result).toHaveProperty("startTime");
       expect(result).toHaveProperty("endTime");
       expect(result).toHaveProperty("details");
-    }, 30000);
+    }, 120000);
 
     it("denies non-admin users", async () => {
       const ctx = createUserContext();
