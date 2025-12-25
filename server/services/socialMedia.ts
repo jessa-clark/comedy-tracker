@@ -1,24 +1,22 @@
 import { getDb } from "../db";
 import { comedians } from "../../drizzle/schema";
 import { eq, sql } from "drizzle-orm";
-import { invokeLLM } from "../_core/llm";
+import { 
+  getAggregatedMetrics, 
+  extractHandlesFromUrls,
+  getTwitterMetrics,
+  getYouTubeMetrics,
+  getTikTokMetrics,
+  type AggregatedMetrics,
+  type SocialMediaMetrics
+} from "./socialMediaApis";
 
 /**
  * Social Media Score Service
  * 
  * This service calculates and updates trending scores for comedians
- * based on various engagement metrics. In production, this would
- * integrate with real social media APIs. For now, we use a combination
- * of simulated metrics and LLM-based popularity estimation.
+ * using real social media APIs (Twitter, YouTube, TikTok).
  */
-
-interface SocialMetrics {
-  twitterFollowers?: number;
-  instagramFollowers?: number;
-  youtubeSubscribers?: number;
-  recentMentions?: number;
-  engagementRate?: number;
-}
 
 interface ComedianScoreUpdate {
   id: number;
@@ -27,12 +25,12 @@ interface ComedianScoreUpdate {
   newScore: number;
   oldTrending: number;
   newTrending: number;
+  platforms: SocialMediaMetrics[];
 }
 
 export class SocialMediaService {
   /**
-   * Update social scores for all comedians
-   * Uses a combination of existing data patterns and simulated growth
+   * Update social scores for all comedians using real APIs
    */
   async updateAllSocialScores(): Promise<{
     updated: number;
@@ -56,22 +54,25 @@ export class SocialMediaService {
 
       for (const comedian of allComedians) {
         try {
-          // Calculate new scores based on simulated engagement
-          const metrics = await this.getSimulatedMetrics(comedian);
-          const newSocialScore = this.calculateSocialScore(metrics);
-          const newTrendingScore = this.calculateTrendingScore(comedian, metrics);
+          // Extract social handles from URLs
+          const handles = extractHandlesFromUrls({
+            twitterUrl: comedian.twitterUrl,
+            youtubeUrl: comedian.youtubeUrl,
+            tiktokUrl: comedian.tiktokUrl,
+            instagramUrl: comedian.instagramUrl,
+          });
 
-          // Update if scores changed significantly (>5% change)
-          const socialChange = Math.abs(newSocialScore - (comedian.socialScore || 0)) / Math.max(comedian.socialScore || 1, 1);
-          const trendingChange = Math.abs(newTrendingScore - (comedian.trendingScore || 0)) / Math.max(comedian.trendingScore || 1, 1);
-
-          if (socialChange > 0.05 || trendingChange > 0.05) {
+          // Skip if no social handles
+          if (!handles.twitter && !handles.youtube && !handles.tiktok && !handles.instagram) {
+            // Use simulated data for comedians without social links
+            const simulatedMetrics = await this.getSimulatedMetrics(comedian);
+            
             await db
               .update(comedians)
               .set({
-                socialScore: newSocialScore,
-                trendingScore: newTrendingScore,
-                followerCount: metrics.totalFollowers,
+                socialScore: simulatedMetrics.socialScore,
+                trendingScore: simulatedMetrics.trendingScore,
+                followerCount: simulatedMetrics.totalFollowers,
               })
               .where(eq(comedians.id, comedian.id));
 
@@ -79,12 +80,42 @@ export class SocialMediaService {
               id: comedian.id,
               name: comedian.name,
               oldScore: comedian.socialScore || 0,
-              newScore: newSocialScore,
+              newScore: simulatedMetrics.socialScore,
               oldTrending: comedian.trendingScore || 0,
-              newTrending: newTrendingScore,
+              newTrending: simulatedMetrics.trendingScore,
+              platforms: [],
             });
             results.updated++;
+            continue;
           }
+
+          // Fetch real metrics from APIs
+          const metrics = await getAggregatedMetrics(handles);
+
+          // Update database
+          await db
+            .update(comedians)
+            .set({
+              socialScore: metrics.socialScore,
+              trendingScore: metrics.trendingScore,
+              followerCount: metrics.totalFollowers,
+            })
+            .where(eq(comedians.id, comedian.id));
+
+          results.updates.push({
+            id: comedian.id,
+            name: comedian.name,
+            oldScore: comedian.socialScore || 0,
+            newScore: metrics.socialScore,
+            oldTrending: comedian.trendingScore || 0,
+            newTrending: metrics.trendingScore,
+            platforms: metrics.platforms,
+          });
+          results.updated++;
+
+          // Add small delay to avoid rate limiting
+          await new Promise(resolve => setTimeout(resolve, 500));
+
         } catch (error) {
           results.errors.push(`Error updating ${comedian.name}: ${error}`);
         }
@@ -97,129 +128,102 @@ export class SocialMediaService {
   }
 
   /**
-   * Get simulated social media metrics for a comedian
-   * In production, this would call real APIs
+   * Update social scores for a single comedian
    */
-  private async getSimulatedMetrics(comedian: any): Promise<SocialMetrics & { totalFollowers: number }> {
+  async updateComedianScore(comedianId: number): Promise<AggregatedMetrics | null> {
+    const db = await getDb();
+    if (!db) {
+      throw new Error("Database not available");
+    }
+
+    const [comedian] = await db
+      .select()
+      .from(comedians)
+      .where(eq(comedians.id, comedianId))
+      .limit(1);
+
+    if (!comedian) {
+      return null;
+    }
+
+    const handles = extractHandlesFromUrls({
+      twitterUrl: comedian.twitterUrl,
+      youtubeUrl: comedian.youtubeUrl,
+      tiktokUrl: comedian.tiktokUrl,
+      instagramUrl: comedian.instagramUrl,
+    });
+
+    if (!handles.twitter && !handles.youtube && !handles.tiktok && !handles.instagram) {
+      return this.getSimulatedMetrics(comedian);
+    }
+
+    const metrics = await getAggregatedMetrics(handles);
+
+    await db
+      .update(comedians)
+      .set({
+        socialScore: metrics.socialScore,
+        trendingScore: metrics.trendingScore,
+        followerCount: metrics.totalFollowers,
+      })
+      .where(eq(comedians.id, comedian.id));
+
+    return metrics;
+  }
+
+  /**
+   * Get simulated metrics for comedians without social links
+   * Uses existing data patterns and simulated growth
+   */
+  private async getSimulatedMetrics(comedian: any): Promise<AggregatedMetrics> {
     // Base metrics from existing data
     const baseFollowers = comedian.followerCount || 10000;
     
     // Simulate weekly growth/fluctuation (-5% to +10%)
     const growthFactor = 0.95 + Math.random() * 0.15;
     
-    // Distribute followers across platforms
-    const twitterFollowers = Math.floor(baseFollowers * 0.3 * growthFactor);
-    const instagramFollowers = Math.floor(baseFollowers * 0.5 * growthFactor);
-    const youtubeSubscribers = Math.floor(baseFollowers * 0.2 * growthFactor);
+    const totalFollowers = Math.floor(baseFollowers * growthFactor);
     
-    // Simulate recent activity
-    const recentMentions = Math.floor(Math.random() * 1000) + 100;
-    const engagementRate = 0.01 + Math.random() * 0.05; // 1-6% engagement
+    // Simulate engagement (1-6%)
+    const engagementRate = 0.01 + Math.random() * 0.05;
 
-    const totalFollowers = twitterFollowers + instagramFollowers + youtubeSubscribers;
+    // Calculate social score (0-10000)
+    const followerScore = Math.min(Math.log10(totalFollowers + 1) * 1500, 7500);
+    const engagementScore = engagementRate * 100 * 25;
+    const socialScore = Math.floor(followerScore + engagementScore);
 
-    return {
-      twitterFollowers,
-      instagramFollowers,
-      youtubeSubscribers,
-      recentMentions,
-      engagementRate,
-      totalFollowers,
-    };
-  }
-
-  /**
-   * Calculate overall social score (0-10000)
-   */
-  private calculateSocialScore(metrics: SocialMetrics & { totalFollowers: number }): number {
-    // Weighted calculation
-    const followerScore = Math.min(metrics.totalFollowers / 100, 5000);
-    const mentionScore = Math.min((metrics.recentMentions || 0) * 2, 2500);
-    const engagementScore = Math.min((metrics.engagementRate || 0) * 50000, 2500);
-    
-    return Math.floor(followerScore + mentionScore + engagementScore);
-  }
-
-  /**
-   * Calculate trending score (0-100)
-   * Higher scores indicate rising popularity
-   */
-  private calculateTrendingScore(comedian: any, metrics: SocialMetrics): number {
-    // Base trending on engagement and recent activity
-    const engagementFactor = (metrics.engagementRate || 0.02) * 1000;
-    const mentionFactor = Math.min((metrics.recentMentions || 0) / 50, 30);
-    
-    // Boost for "upcoming" comedians
+    // Calculate trending score (0-100)
     const upcomingBoost = comedian.isUpcoming ? 15 : 0;
-    
-    // Random viral factor (simulates unexpected popularity spikes)
     const viralFactor = Math.random() > 0.9 ? Math.random() * 20 : 0;
     
-    const score = Math.min(100, Math.floor(
-      engagementFactor + mentionFactor + upcomingBoost + viralFactor + 30
+    const trendingScore = Math.min(100, Math.floor(
+      30 + (engagementRate * 1000) + upcomingBoost + viralFactor
     ));
-    
-    return score;
+
+    return {
+      totalFollowers,
+      totalEngagement: engagementRate * 100,
+      platforms: [],
+      socialScore,
+      trendingScore,
+      lastUpdated: Date.now(),
+    };
   }
 
   /**
-   * Use LLM to estimate comedian popularity based on name recognition
-   * This provides a baseline for new comedians without social data
+   * Fetch metrics for a specific platform
    */
-  async estimatePopularityWithLLM(comedianName: string): Promise<{
-    estimatedFollowers: number;
-    popularityTier: "unknown" | "emerging" | "established" | "famous" | "superstar";
-    reasoning: string;
-  }> {
-    try {
-      const response = await invokeLLM({
-        messages: [
-          {
-            role: "system",
-            content: `You are a comedy industry expert. Estimate the popularity of comedians based on their name recognition. Respond in JSON format with: estimatedFollowers (number), popularityTier (one of: unknown, emerging, established, famous, superstar), reasoning (brief explanation).`,
-          },
-          {
-            role: "user",
-            content: `Estimate the popularity of comedian: ${comedianName}`,
-          },
-        ],
-        response_format: {
-          type: "json_schema",
-          json_schema: {
-            name: "popularity_estimate",
-            strict: true,
-            schema: {
-              type: "object",
-              properties: {
-                estimatedFollowers: { type: "integer", description: "Estimated total social media followers" },
-                popularityTier: { 
-                  type: "string", 
-                  enum: ["unknown", "emerging", "established", "famous", "superstar"],
-                  description: "Popularity tier" 
-                },
-                reasoning: { type: "string", description: "Brief explanation" },
-              },
-              required: ["estimatedFollowers", "popularityTier", "reasoning"],
-              additionalProperties: false,
-            },
-          },
-        },
-      });
-
-      const content = response.choices[0]?.message?.content;
-      if (content && typeof content === 'string') {
-        return JSON.parse(content);
-      }
-    } catch (error) {
-      console.error("LLM popularity estimation failed:", error);
+  async getPlatformMetrics(platform: "twitter" | "youtube" | "tiktok", handle: string): Promise<SocialMediaMetrics> {
+    switch (platform) {
+      case "twitter":
+        return getTwitterMetrics(handle);
+      case "youtube":
+        return getYouTubeMetrics(handle);
+      case "tiktok":
+        return getTikTokMetrics(handle);
+      default:
+        throw new Error(`Unknown platform: ${platform}`);
     }
-
-    // Default fallback
-    return {
-      estimatedFollowers: 50000,
-      popularityTier: "emerging",
-      reasoning: "Unable to estimate, using default values",
-    };
   }
 
   /**
@@ -238,6 +242,24 @@ export class SocialMediaService {
       .limit(limit);
 
     return trending;
+  }
+
+  /**
+   * Get comedians with highest social scores
+   */
+  async getTopByFollowers(limit: number = 10): Promise<any[]> {
+    const db = await getDb();
+    if (!db) {
+      throw new Error("Database not available");
+    }
+
+    const top = await db
+      .select()
+      .from(comedians)
+      .orderBy(sql`${comedians.followerCount} DESC`)
+      .limit(limit);
+
+    return top;
   }
 }
 

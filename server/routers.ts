@@ -602,6 +602,7 @@ const adminRouter = router({
 import { createSchedulerService } from "./services/scheduler";
 import { createTicketmasterService } from "./services/ticketmaster";
 import { createSocialMediaService } from "./services/socialMedia";
+import { getTwitterMetrics, getYouTubeMetrics, getTikTokMetrics, getAggregatedMetrics } from "./services/socialMediaApis";
 
 const automationRouter = router({
   // Get job status
@@ -647,6 +648,51 @@ const automationRouter = router({
     .query(async ({ input }) => {
       const socialService = createSocialMediaService();
       return socialService.getTopTrending(input?.limit || 10);
+    }),
+
+  // Fetch Twitter metrics for a username
+  getTwitterMetrics: adminProcedure
+    .input(z.object({ username: z.string() }))
+    .query(async ({ input }) => {
+      return getTwitterMetrics(input.username);
+    }),
+
+  // Fetch YouTube metrics for a channel
+  getYouTubeMetrics: adminProcedure
+    .input(z.object({ channelId: z.string() }))
+    .query(async ({ input }) => {
+      return getYouTubeMetrics(input.channelId);
+    }),
+
+  // Fetch TikTok metrics for a username
+  getTikTokMetrics: adminProcedure
+    .input(z.object({ username: z.string() }))
+    .query(async ({ input }) => {
+      return getTikTokMetrics(input.username);
+    }),
+
+  // Fetch aggregated metrics for a comedian
+  getComedianSocialMetrics: adminProcedure
+    .input(z.object({
+      twitter: z.string().optional(),
+      youtube: z.string().optional(),
+      tiktok: z.string().optional(),
+      instagram: z.string().optional(),
+    }))
+    .query(async ({ input }) => {
+      return getAggregatedMetrics(input);
+    }),
+
+  // Update a single comedian's social scores
+  updateComedianScore: adminProcedure
+    .input(z.object({ comedianId: z.number() }))
+    .mutation(async ({ input }) => {
+      const socialService = createSocialMediaService();
+      const result = await socialService.updateComedianScore(input.comedianId);
+      if (!result) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Comedian not found' });
+      }
+      return result;
     }),
 });
 

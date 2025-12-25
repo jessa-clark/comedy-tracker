@@ -977,6 +977,147 @@ function AutomationTab() {
   const isAnyJobRunning = syncEventsMutation.isPending || updateScoresMutation.isPending || 
                           sendNotificationsMutation.isPending || runAllJobsMutation.isPending;
 
+  // Social Media Test Panel Component
+  const SocialMediaTestPanel = () => {
+    const [testPlatform, setTestPlatform] = useState<string>("twitter");
+    const [testHandle, setTestHandle] = useState<string>("");
+    const [testResult, setTestResult] = useState<any>(null);
+    const [isTesting, setIsTesting] = useState(false);
+
+    const twitterQuery = trpc.automation.getTwitterMetrics.useQuery(
+      { username: testHandle },
+      { enabled: false }
+    );
+    const youtubeQuery = trpc.automation.getYouTubeMetrics.useQuery(
+      { channelId: testHandle },
+      { enabled: false }
+    );
+    const tiktokQuery = trpc.automation.getTikTokMetrics.useQuery(
+      { username: testHandle },
+      { enabled: false }
+    );
+
+    const handleTest = async () => {
+      if (!testHandle.trim()) {
+        toast.error("Please enter a username or channel ID");
+        return;
+      }
+      setIsTesting(true);
+      setTestResult(null);
+      try {
+        let result;
+        if (testPlatform === "twitter") {
+          result = await twitterQuery.refetch();
+        } else if (testPlatform === "youtube") {
+          result = await youtubeQuery.refetch();
+        } else if (testPlatform === "tiktok") {
+          result = await tiktokQuery.refetch();
+        }
+        if (result?.data) {
+          setTestResult(result.data);
+          if (result.data.error) {
+            toast.error(result.data.error);
+          } else {
+            toast.success(`Fetched ${testPlatform} data for ${testHandle}`);
+          }
+        }
+      } catch (error: any) {
+        toast.error(error.message || "Failed to fetch data");
+      } finally {
+        setIsTesting(false);
+      }
+    };
+
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <BarChart3 className="w-5 h-5 text-blue-500" />
+            Social Media API Test
+          </CardTitle>
+          <CardDescription>
+            Test the real social media API integrations by fetching live data for any username.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex gap-4 flex-wrap">
+            <div className="flex-1 min-w-[200px]">
+              <Label>Platform</Label>
+              <Select value={testPlatform} onValueChange={setTestPlatform}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="twitter">Twitter/X</SelectItem>
+                  <SelectItem value="youtube">YouTube</SelectItem>
+                  <SelectItem value="tiktok">TikTok</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex-[2] min-w-[250px]">
+              <Label>
+                {testPlatform === "youtube" ? "Channel ID or URL" : "Username"}
+              </Label>
+              <div className="flex gap-2">
+                <Input
+                  placeholder={testPlatform === "youtube" ? "@channelname or UCxxxx" : "username"}
+                  value={testHandle}
+                  onChange={(e) => setTestHandle(e.target.value)}
+                />
+                <Button onClick={handleTest} disabled={isTesting}>
+                  {isTesting ? <Loader2 className="w-4 h-4 animate-spin" /> : "Test"}
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {testResult && (
+            <div className="mt-4 p-4 bg-muted rounded-lg">
+              <h4 className="font-semibold mb-2">Results for @{testResult.username}</h4>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                <div>
+                  <span className="text-muted-foreground">Followers:</span>
+                  <p className="font-semibold">{testResult.followers?.toLocaleString() || 0}</p>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Following:</span>
+                  <p className="font-semibold">{testResult.following?.toLocaleString() || "N/A"}</p>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Posts/Videos:</span>
+                  <p className="font-semibold">{testResult.posts?.toLocaleString() || "N/A"}</p>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Verified:</span>
+                  <p className="font-semibold">{testResult.verified ? "Yes ✓" : "No"}</p>
+                </div>
+              </div>
+              {testResult.profileUrl && (
+                <a
+                  href={testResult.profileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline text-sm mt-2 inline-block"
+                >
+                  View Profile →
+                </a>
+              )}
+              {testResult.error && (
+                <p className="text-destructive text-sm mt-2">{testResult.error}</p>
+              )}
+            </div>
+          )}
+
+          <p className="text-xs text-muted-foreground">
+            Try: <button className="text-primary hover:underline" onClick={() => { setTestPlatform("twitter"); setTestHandle("kevinhart4real"); }}>@kevinhart4real</button>,{" "}
+            <button className="text-primary hover:underline" onClick={() => { setTestPlatform("youtube"); setTestHandle("https://www.youtube.com/@ComedyCentral"); }}>@ComedyCentral</button>,{" "}
+            <button className="text-primary hover:underline" onClick={() => { setTestPlatform("tiktok"); setTestHandle("mattrifeofficial"); }}>@mattrifeofficial</button>
+          </p>
+        </CardContent>
+      </Card>
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* Automation Overview */}
@@ -1155,6 +1296,9 @@ function AutomationTab() {
         </Card>
       </div>
 
+      {/* Social Media API Testing */}
+      <SocialMediaTestPanel />
+
       {/* API Key Setup Info */}
       <Card className="border-dashed">
         <CardHeader>
@@ -1177,17 +1321,18 @@ function AutomationTab() {
               </ol>
             </div>
             <div>
-              <h4 className="font-semibold mb-2">Social Media APIs (Optional)</h4>
+              <h4 className="font-semibold mb-2">Social Media APIs</h4>
               <p className="text-sm text-muted-foreground mb-3">
-                For real social media data, you can integrate these APIs:
+                Real social media data is now integrated via built-in APIs:
               </p>
               <ul className="text-sm space-y-1 list-disc list-inside text-muted-foreground">
-                <li>Twitter/X API for mentions and followers</li>
-                <li>Instagram Graph API for engagement</li>
-                <li>YouTube Data API for subscriber counts</li>
+                <li className="text-green-600">✓ Twitter/X API - followers, tweets, engagement</li>
+                <li className="text-green-600">✓ YouTube Data API - subscribers, views, videos</li>
+                <li className="text-green-600">✓ TikTok API - followers, hearts, videos</li>
+                <li className="text-yellow-600">○ Instagram - requires business OAuth (using estimates)</li>
               </ul>
               <p className="text-sm text-muted-foreground mt-2">
-                Currently using simulated metrics for the Hot List.
+                No additional API keys required - uses built-in Manus Data APIs.
               </p>
             </div>
           </div>

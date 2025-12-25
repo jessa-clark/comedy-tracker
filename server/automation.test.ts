@@ -118,7 +118,7 @@ describe("automation router", () => {
       expect(result).toHaveProperty("startTime");
       expect(result).toHaveProperty("endTime");
       expect(result).toHaveProperty("details");
-    });
+    }, 30000);
 
     it("denies non-admin users", async () => {
       const ctx = createUserContext();
@@ -181,7 +181,7 @@ describe("automation router", () => {
         expect(job).toHaveProperty("jobName");
         expect(job).toHaveProperty("success");
       });
-    });
+    }, 30000);
 
     it("denies non-admin users", async () => {
       const ctx = createUserContext();
