@@ -189,3 +189,23 @@
 - [x] Add TV specials JSON field (separate from streaming specials)
 - [x] Include network, air date, and streaming availability
 - [x] Display TV specials section on profile (Specials tab)
+
+
+## Bug Fixes & Enhancements (User Reported)
+
+### Profile Photos
+- [x] Fix broken/incorrect comedian profile photos
+- [x] Integrate Wikipedia API for fetching real photos
+- [x] Add fallback to social media profile pictures
+- [x] Update all existing comedian photos with correct URLs (23 comedians)
+
+### Comedian Database
+- [x] Add more comedians to the database (23 total comedians)
+- [x] Create API integration to fetch comedian data automatically
+- [x] Ensure all current/active comedians are included
+
+### UI Verification
+- [x] Verify Books tab is visible on comedian profiles
+- [x] Verify Specials tab is visible on comedian profiles
+- [x] Verify Comedian Portal is accessible from user menu
+- [x] Test all 6 tabs on comedian profile page (Shows, Videos, Specials, Books, About, Links)
