@@ -6,9 +6,11 @@ import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Separator } from "@/components/ui/separator";
 import {
   ArrowLeft,
   Heart,
@@ -20,8 +22,39 @@ import {
   TrendingUp,
   Calendar,
   Users,
+  Podcast,
+  Mail,
+  ShoppingBag,
+  Film,
+  Award,
+  MapPin,
+  ExternalLink,
+  Play,
+  Facebook,
+  Music,
+  Tv,
+  BookOpen,
 } from "lucide-react";
 import { toast } from "sonner";
+
+// TikTok icon component
+const TikTokIcon = ({ className }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>
+  </svg>
+);
+
+interface FeaturedVideo {
+  id: string;
+  title: string;
+  thumbnail?: string;
+}
+
+interface Special {
+  title: string;
+  year: number;
+  platform: string;
+}
 
 export default function ComedianProfile() {
   const { slug } = useParams<{ slug: string }>();
@@ -105,11 +138,39 @@ export default function ComedianProfile() {
     }
   };
 
+  // Parse JSON fields
+  const featuredVideos: FeaturedVideo[] = comedian.featuredVideos 
+    ? JSON.parse(comedian.featuredVideos) 
+    : [];
+  const specials: Special[] = comedian.specials 
+    ? JSON.parse(comedian.specials) 
+    : [];
+  const genres: string[] = comedian.genres 
+    ? JSON.parse(comedian.genres) 
+    : [];
+  const awards: string[] = comedian.awards 
+    ? JSON.parse(comedian.awards) 
+    : [];
+
+  // Social media links
   const socialLinks = [
-    { url: comedian.websiteUrl, icon: Globe, label: "Website" },
-    { url: comedian.twitterUrl, icon: Twitter, label: "Twitter" },
-    { url: comedian.instagramUrl, icon: Instagram, label: "Instagram" },
-    { url: comedian.youtubeUrl, icon: Youtube, label: "YouTube" },
+    { url: comedian.websiteUrl, icon: Globe, label: "Website", color: "text-gray-600" },
+    { url: comedian.twitterUrl, icon: Twitter, label: "Twitter", color: "text-blue-400" },
+    { url: comedian.instagramUrl, icon: Instagram, label: "Instagram", color: "text-pink-500" },
+    { url: comedian.youtubeUrl, icon: Youtube, label: "YouTube", color: "text-red-500" },
+    { url: comedian.tiktokUrl, icon: TikTokIcon, label: "TikTok", color: "text-black dark:text-white" },
+    { url: comedian.facebookUrl, icon: Facebook, label: "Facebook", color: "text-blue-600" },
+  ].filter((link) => link.url);
+
+  // Additional links
+  const additionalLinks = [
+    { url: comedian.podcastUrl, icon: Podcast, label: comedian.podcastName || "Podcast", color: "text-purple-500" },
+    { url: comedian.newsletterUrl, icon: Mail, label: "Newsletter", color: "text-green-500" },
+    { url: comedian.merchUrl, icon: ShoppingBag, label: "Merch Store", color: "text-orange-500" },
+    { url: comedian.spotifyUrl, icon: Music, label: "Spotify", color: "text-green-400" },
+    { url: comedian.netflixUrl, icon: Tv, label: "Netflix", color: "text-red-600" },
+    { url: comedian.imdbUrl, icon: Film, label: "IMDb", color: "text-yellow-500" },
+    { url: comedian.wikipediaUrl, icon: BookOpen, label: "Wikipedia", color: "text-gray-500" },
   ].filter((link) => link.url);
 
   return (
@@ -158,8 +219,20 @@ export default function ComedianProfile() {
                   )}
                 </div>
 
-                {/* Stats */}
-                <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+                {/* Quick Info */}
+                <div className="flex flex-wrap gap-4 text-sm text-muted-foreground mb-3">
+                  {comedian.hometown && (
+                    <div className="flex items-center gap-1">
+                      <MapPin className="w-4 h-4" />
+                      <span>{comedian.hometown}</span>
+                    </div>
+                  )}
+                  {comedian.debutYear && (
+                    <div className="flex items-center gap-1">
+                      <Calendar className="w-4 h-4" />
+                      <span>Since {comedian.debutYear}</span>
+                    </div>
+                  )}
                   {comedian.followerCount && comedian.followerCount > 0 && (
                     <div className="flex items-center gap-1">
                       <Users className="w-4 h-4" />
@@ -173,11 +246,22 @@ export default function ComedianProfile() {
                     </div>
                   )}
                 </div>
+
+                {/* Genres */}
+                {genres.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    {genres.map((genre) => (
+                      <Badge key={genre} variant="outline" className="text-xs">
+                        {genre}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Bio */}
               {comedian.bio && (
-                <p className="text-muted-foreground max-w-2xl">{comedian.bio}</p>
+                <p className="text-muted-foreground max-w-2xl leading-relaxed">{comedian.bio}</p>
               )}
 
               {/* Social Links */}
@@ -191,7 +275,7 @@ export default function ComedianProfile() {
                       rel="noopener noreferrer"
                     >
                       <Button variant="outline" size="sm" className="gap-2">
-                        <link.icon className="w-4 h-4" />
+                        <link.icon className={`w-4 h-4 ${link.color}`} />
                         {link.label}
                       </Button>
                     </a>
@@ -215,44 +299,319 @@ export default function ComedianProfile() {
         </div>
       </section>
 
-      {/* Upcoming Events */}
-      <section className="py-12">
+      {/* Main Content with Tabs */}
+      <section className="py-8">
         <div className="container">
-          <div className="flex items-center gap-3 mb-6">
-            <Calendar className="w-6 h-6 text-primary" />
-            <h2 className="text-2xl font-bold">Upcoming Shows</h2>
-          </div>
+          <Tabs defaultValue="shows" className="space-y-6">
+            <TabsList className="grid w-full max-w-md grid-cols-4">
+              <TabsTrigger value="shows">Shows</TabsTrigger>
+              <TabsTrigger value="videos">Videos</TabsTrigger>
+              <TabsTrigger value="about">About</TabsTrigger>
+              <TabsTrigger value="links">Links</TabsTrigger>
+            </TabsList>
 
-          {eventsLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[...Array(3)].map((_, i) => (
-                <EventCardSkeleton key={i} />
-              ))}
-            </div>
-          ) : events && events.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {events.map((item) => (
-                <EventCard
-                  key={item.event.id}
-                  event={item.event}
-                  comedian={item.comedian}
-                  venue={item.venue}
-                  showComedian={false}
-                />
-              ))}
-            </div>
-          ) : (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <Calendar className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="font-semibold text-lg mb-2">No Upcoming Shows</h3>
-                <p className="text-muted-foreground">
-                  {comedian.name} doesn't have any scheduled shows at the moment.
-                  {!isFollowing && " Follow them to get notified when new shows are added!"}
-                </p>
-              </CardContent>
-            </Card>
-          )}
+            {/* Shows Tab */}
+            <TabsContent value="shows" className="space-y-6">
+              <div className="flex items-center gap-3 mb-6">
+                <Calendar className="w-6 h-6 text-primary" />
+                <h2 className="text-2xl font-bold">Upcoming Shows</h2>
+              </div>
+
+              {eventsLoading ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {[...Array(3)].map((_, i) => (
+                    <EventCardSkeleton key={i} />
+                  ))}
+                </div>
+              ) : events && events.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {events.map((item) => (
+                    <EventCard
+                      key={item.event.id}
+                      event={item.event}
+                      comedian={item.comedian}
+                      venue={item.venue}
+                      showComedian={false}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <Card>
+                  <CardContent className="py-12 text-center">
+                    <Calendar className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                    <h3 className="font-semibold text-lg mb-2">No Upcoming Shows</h3>
+                    <p className="text-muted-foreground">
+                      {comedian.name} doesn't have any scheduled shows at the moment.
+                      {!isFollowing && " Follow them to get notified when new shows are added!"}
+                    </p>
+                  </CardContent>
+                </Card>
+              )}
+            </TabsContent>
+
+            {/* Videos Tab */}
+            <TabsContent value="videos" className="space-y-6">
+              <div className="flex items-center gap-3 mb-6">
+                <Play className="w-6 h-6 text-primary" />
+                <h2 className="text-2xl font-bold">Featured Videos</h2>
+              </div>
+
+              {featuredVideos.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {featuredVideos.map((video, index) => (
+                    <Card key={video.id} className="overflow-hidden">
+                      <div className="aspect-video">
+                        <iframe
+                          src={`https://www.youtube.com/embed/${video.id}`}
+                          title={video.title}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                          className="w-full h-full"
+                        />
+                      </div>
+                      <CardContent className="p-4">
+                        <h3 className="font-semibold line-clamp-2">{video.title}</h3>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <Card>
+                  <CardContent className="py-12 text-center">
+                    <Play className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                    <h3 className="font-semibold text-lg mb-2">No Videos Yet</h3>
+                    <p className="text-muted-foreground">
+                      Check back later for featured comedy clips from {comedian.name}.
+                    </p>
+                    {comedian.youtubeUrl && (
+                      <a href={comedian.youtubeUrl} target="_blank" rel="noopener noreferrer">
+                        <Button variant="outline" className="mt-4 gap-2">
+                          <Youtube className="w-4 h-4 text-red-500" />
+                          Visit YouTube Channel
+                        </Button>
+                      </a>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+            </TabsContent>
+
+            {/* About Tab */}
+            <TabsContent value="about" className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Specials */}
+                {specials.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Tv className="w-5 h-5 text-primary" />
+                        Comedy Specials
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <ul className="space-y-3">
+                        {specials.map((special, index) => (
+                          <li key={index} className="flex items-center justify-between">
+                            <div>
+                              <p className="font-medium">{special.title}</p>
+                              <p className="text-sm text-muted-foreground">{special.platform}</p>
+                            </div>
+                            <Badge variant="outline">{special.year}</Badge>
+                          </li>
+                        ))}
+                      </ul>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Awards */}
+                {awards.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Award className="w-5 h-5 text-yellow-500" />
+                        Awards & Recognition
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <ul className="space-y-2">
+                        {awards.map((award, index) => (
+                          <li key={index} className="flex items-start gap-2">
+                            <Award className="w-4 h-4 text-yellow-500 mt-0.5 shrink-0" />
+                            <span>{award}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Quick Facts */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Quick Facts</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {comedian.hometown && (
+                      <div className="flex items-center gap-3">
+                        <MapPin className="w-4 h-4 text-muted-foreground" />
+                        <div>
+                          <p className="text-sm text-muted-foreground">Hometown</p>
+                          <p className="font-medium">{comedian.hometown}</p>
+                        </div>
+                      </div>
+                    )}
+                    {comedian.birthYear && (
+                      <div className="flex items-center gap-3">
+                        <Calendar className="w-4 h-4 text-muted-foreground" />
+                        <div>
+                          <p className="text-sm text-muted-foreground">Born</p>
+                          <p className="font-medium">{comedian.birthYear}</p>
+                        </div>
+                      </div>
+                    )}
+                    {comedian.debutYear && (
+                      <div className="flex items-center gap-3">
+                        <TrendingUp className="w-4 h-4 text-muted-foreground" />
+                        <div>
+                          <p className="text-sm text-muted-foreground">Career Started</p>
+                          <p className="font-medium">{comedian.debutYear}</p>
+                        </div>
+                      </div>
+                    )}
+                    {comedian.followerCount && comedian.followerCount > 0 && (
+                      <div className="flex items-center gap-3">
+                        <Users className="w-4 h-4 text-muted-foreground" />
+                        <div>
+                          <p className="text-sm text-muted-foreground">Total Followers</p>
+                          <p className="font-medium">{comedian.followerCount.toLocaleString()}</p>
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Social Stats */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Popularity Metrics</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {comedian.socialScore !== null && comedian.socialScore > 0 && (
+                      <div>
+                        <div className="flex justify-between text-sm mb-1">
+                          <span className="text-muted-foreground">Social Score</span>
+                          <span className="font-medium">{comedian.socialScore.toLocaleString()}</span>
+                        </div>
+                        <div className="h-2 bg-muted rounded-full overflow-hidden">
+                          <div 
+                            className="h-full bg-gradient-to-r from-primary to-purple-500 rounded-full"
+                            style={{ width: `${Math.min(100, (comedian.socialScore / 10000) * 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                    {comedian.trendingScore !== null && comedian.trendingScore > 0 && (
+                      <div>
+                        <div className="flex justify-between text-sm mb-1">
+                          <span className="text-muted-foreground">Trending Score</span>
+                          <span className="font-medium">{comedian.trendingScore}/100</span>
+                        </div>
+                        <div className="h-2 bg-muted rounded-full overflow-hidden">
+                          <div 
+                            className="h-full bg-gradient-to-r from-orange-500 to-pink-500 rounded-full"
+                            style={{ width: `${comedian.trendingScore}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </TabsContent>
+
+            {/* Links Tab */}
+            <TabsContent value="links" className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Social Media */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Social Media</CardTitle>
+                    <CardDescription>Follow {comedian.name} on social media</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {socialLinks.length > 0 ? (
+                      socialLinks.map((link) => (
+                        <a
+                          key={link.label}
+                          href={link.url!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors"
+                        >
+                          <link.icon className={`w-5 h-5 ${link.color}`} />
+                          <span className="flex-1 font-medium">{link.label}</span>
+                          <ExternalLink className="w-4 h-4 text-muted-foreground" />
+                        </a>
+                      ))
+                    ) : (
+                      <p className="text-muted-foreground text-center py-4">
+                        No social media links available
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Additional Links */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>More Links</CardTitle>
+                    <CardDescription>Podcasts, merchandise, and more</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {additionalLinks.length > 0 ? (
+                      additionalLinks.map((link) => (
+                        <a
+                          key={link.label}
+                          href={link.url!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors"
+                        >
+                          <link.icon className={`w-5 h-5 ${link.color}`} />
+                          <span className="flex-1 font-medium">{link.label}</span>
+                          <ExternalLink className="w-4 h-4 text-muted-foreground" />
+                        </a>
+                      ))
+                    ) : (
+                      <p className="text-muted-foreground text-center py-4">
+                        No additional links available
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Booking Info */}
+                {comedian.bookingUrl && (
+                  <Card className="md:col-span-2">
+                    <CardHeader>
+                      <CardTitle>Book {comedian.name}</CardTitle>
+                      <CardDescription>For private events, corporate shows, and more</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <a href={comedian.bookingUrl} target="_blank" rel="noopener noreferrer">
+                        <Button size="lg" className="gap-2">
+                          <Mail className="w-5 h-5" />
+                          Contact for Booking
+                          <ExternalLink className="w-4 h-4" />
+                        </Button>
+                      </a>
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
         </div>
       </section>
 

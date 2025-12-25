@@ -88,6 +88,23 @@ const comedianRouter = router({
       instagramUrl: z.string().optional(),
       youtubeUrl: z.string().optional(),
       tiktokUrl: z.string().optional(),
+      facebookUrl: z.string().optional(),
+      podcastUrl: z.string().optional(),
+      podcastName: z.string().optional(),
+      newsletterUrl: z.string().optional(),
+      merchUrl: z.string().optional(),
+      bookingUrl: z.string().optional(),
+      imdbUrl: z.string().optional(),
+      wikipediaUrl: z.string().optional(),
+      spotifyUrl: z.string().optional(),
+      netflixUrl: z.string().optional(),
+      featuredVideos: z.string().optional(), // JSON string
+      hometown: z.string().optional(),
+      birthYear: z.number().optional(),
+      debutYear: z.number().optional(),
+      genres: z.string().optional(), // JSON string
+      awards: z.string().optional(), // JSON string
+      specials: z.string().optional(), // JSON string
       socialScore: z.number().optional(),
       followerCount: z.number().optional(),
       trendingScore: z.number().optional(),
@@ -112,6 +129,23 @@ const comedianRouter = router({
       instagramUrl: z.string().optional(),
       youtubeUrl: z.string().optional(),
       tiktokUrl: z.string().optional(),
+      facebookUrl: z.string().optional(),
+      podcastUrl: z.string().optional(),
+      podcastName: z.string().optional(),
+      newsletterUrl: z.string().optional(),
+      merchUrl: z.string().optional(),
+      bookingUrl: z.string().optional(),
+      imdbUrl: z.string().optional(),
+      wikipediaUrl: z.string().optional(),
+      spotifyUrl: z.string().optional(),
+      netflixUrl: z.string().optional(),
+      featuredVideos: z.string().optional(), // JSON string
+      hometown: z.string().optional(),
+      birthYear: z.number().optional(),
+      debutYear: z.number().optional(),
+      genres: z.string().optional(), // JSON string
+      awards: z.string().optional(), // JSON string
+      specials: z.string().optional(), // JSON string
       socialScore: z.number().optional(),
       followerCount: z.number().optional(),
       trendingScore: z.number().optional(),
@@ -123,6 +157,21 @@ const comedianRouter = router({
       const { id, ...data } = input;
       await db.updateComedian(id, data);
       return { success: true };
+    }),
+
+  // Enrich comedian profile with data from social APIs
+  enrich: adminProcedure
+    .input(z.object({ id: z.number() }))
+    .mutation(async ({ input }) => {
+      const { enrichAndUpdateComedian } = await import("./services/comedianEnrichment");
+      return enrichAndUpdateComedian(input.id);
+    }),
+
+  // Enrich all comedians
+  enrichAll: adminProcedure
+    .mutation(async () => {
+      const { enrichAllComedians } = await import("./services/comedianEnrichment");
+      return enrichAllComedians();
     }),
 
   delete: adminProcedure

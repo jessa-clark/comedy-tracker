@@ -43,6 +43,26 @@ export const comedians = mysqlTable("comedians", {
   instagramUrl: text("instagramUrl"),
   youtubeUrl: text("youtubeUrl"),
   tiktokUrl: text("tiktokUrl"),
+  facebookUrl: text("facebookUrl"),
+  // Additional links
+  podcastUrl: text("podcastUrl"), // Link to podcast (Spotify, Apple, etc.)
+  podcastName: varchar("podcastName", { length: 255 }), // Name of their podcast
+  newsletterUrl: text("newsletterUrl"), // Newsletter/mailing list signup
+  merchUrl: text("merchUrl"), // Merchandise store
+  bookingUrl: text("bookingUrl"), // Booking/agent contact
+  imdbUrl: text("imdbUrl"), // IMDB profile
+  wikipediaUrl: text("wikipediaUrl"), // Wikipedia page
+  spotifyUrl: text("spotifyUrl"), // Spotify artist page (for specials)
+  netflixUrl: text("netflixUrl"), // Netflix specials page
+  // Featured videos (JSON array of YouTube video IDs)
+  featuredVideos: text("featuredVideos"), // JSON: [{"id": "abc123", "title": "Best Set"}]
+  // Additional profile info
+  hometown: varchar("hometown", { length: 255 }),
+  birthYear: int("birthYear"),
+  debutYear: int("debutYear"), // Year they started comedy
+  genres: text("genres"), // JSON array: ["observational", "dark", "political"]
+  awards: text("awards"), // JSON array of awards
+  specials: text("specials"), // JSON array: [{"title": "...", "year": 2023, "platform": "Netflix"}]
   // Virality metrics (for hotlist feature)
   socialScore: int("socialScore").default(0), // Aggregate engagement score
   followerCount: int("followerCount").default(0), // Platform followers

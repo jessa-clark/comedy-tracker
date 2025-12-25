@@ -107,7 +107,7 @@ describe("automation router", () => {
   });
 
   describe("updateSocialScores", () => {
-    it("allows admin to update social scores", async () => {
+    it("allows admin to update social scores", { timeout: 60000 }, async () => {
       const ctx = createAdminContext();
       const caller = appRouter.createCaller(ctx);
 

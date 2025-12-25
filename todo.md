@@ -120,3 +120,38 @@
 - [x] Add API key configuration in admin panel
 - [x] Create fallback for missing API keys
 - [x] Unit tests for social media integrations (50 tests passing)
+
+## Enhanced Comedian Profiles (New)
+
+### Database Schema Updates
+- [x] Add podcast URL and name fields
+- [x] Add newsletter/mailing list URL field
+- [x] Add personal website URL field
+- [x] Add featured videos JSON field (YouTube video IDs)
+- [x] Add merch store, booking, IMDb, Wikipedia, Spotify, Netflix URLs
+- [x] Add hometown, birth year, debut year fields
+- [x] Add genres, awards, specials JSON fields
+
+### Data Enrichment Service
+- [x] Create service to fetch real comedian data from APIs
+- [x] Pull YouTube videos for each comedian
+- [x] Extract website/podcast/newsletter links from social profiles
+- [x] Auto-populate comedian bios from Wikipedia or similar
+
+### Profile Page Enhancements
+- [x] Display podcast links with icons
+- [x] Show newsletter signup links
+- [x] Link to personal websites
+- [x] Embed popular YouTube videos on profile (with player)
+- [x] Show all social media links prominently
+- [x] Display comedy specials with platforms
+- [x] Show awards and recognition
+- [x] Display genres and quick facts
+- [x] Tabbed interface (Shows, Videos, About, Links)
+
+### Real Data Population
+- [x] Replace test data with real comedian information (10 comedians)
+- [x] Add real profile images from Wikipedia
+- [x] Add accurate bios and descriptions
+- [x] Include real social media URLs
+- [x] Add featured YouTube videos for each comedian
