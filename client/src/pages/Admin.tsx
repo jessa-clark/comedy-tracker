@@ -48,6 +48,14 @@ import {
   Loader2,
   BarChart3,
   ShieldAlert,
+  RefreshCw,
+  Zap,
+  Bell,
+  TrendingUp,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  Play,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -118,7 +126,7 @@ export default function Admin() {
           <StatsOverview />
 
           <Tabs defaultValue="comedians" className="space-y-6 mt-8">
-            <TabsList className="grid w-full grid-cols-3 lg:w-auto lg:inline-grid">
+            <TabsList className="grid w-full grid-cols-4 lg:w-auto lg:inline-grid">
               <TabsTrigger value="comedians" className="gap-2">
                 <Users className="w-4 h-4" />
                 <span className="hidden sm:inline">Comedians</span>
@@ -130,6 +138,10 @@ export default function Admin() {
               <TabsTrigger value="venues" className="gap-2">
                 <MapPin className="w-4 h-4" />
                 <span className="hidden sm:inline">Venues</span>
+              </TabsTrigger>
+              <TabsTrigger value="automation" className="gap-2">
+                <Zap className="w-4 h-4" />
+                <span className="hidden sm:inline">Automation</span>
               </TabsTrigger>
             </TabsList>
 
@@ -143,6 +155,10 @@ export default function Admin() {
 
             <TabsContent value="venues">
               <VenuesTab />
+            </TabsContent>
+
+            <TabsContent value="automation">
+              <AutomationTab />
             </TabsContent>
           </Tabs>
         </div>
@@ -885,5 +901,298 @@ function VenuesTab() {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function AutomationTab() {
+  const utils = trpc.useUtils();
+  const { data: jobStatus, isLoading: statusLoading, refetch: refetchStatus } = trpc.automation.getJobStatus.useQuery();
+
+  const syncEventsMutation = trpc.automation.syncEvents.useMutation({
+    onSuccess: (result) => {
+      if (result.success) {
+        toast.success(`Event sync completed: ${result.details.eventsAdded || 0} events added`);
+      } else {
+        toast.error(result.error || "Event sync failed");
+      }
+      refetchStatus();
+      utils.event.list.invalidate();
+      utils.comedian.list.invalidate();
+      utils.venue.list.invalidate();
+      utils.admin.getStats.invalidate();
+    },
+    onError: (error) => {
+      toast.error(error.message || "Failed to sync events");
+    },
+  });
+
+  const updateScoresMutation = trpc.automation.updateSocialScores.useMutation({
+    onSuccess: (result) => {
+      if (result.success) {
+        toast.success(`Social scores updated: ${result.details.comediansUpdated || 0} comedians updated`);
+      } else {
+        toast.error(result.error || "Score update failed");
+      }
+      refetchStatus();
+      utils.comedian.list.invalidate();
+      utils.comedian.getHotlist.invalidate();
+    },
+    onError: (error) => {
+      toast.error(error.message || "Failed to update social scores");
+    },
+  });
+
+  const sendNotificationsMutation = trpc.automation.sendNotifications.useMutation({
+    onSuccess: (result) => {
+      if (result.success) {
+        toast.success(`Notifications sent: ${result.details.notificationsSent || 0} notifications`);
+      } else {
+        toast.error(result.error || "Notification job failed");
+      }
+      refetchStatus();
+    },
+    onError: (error) => {
+      toast.error(error.message || "Failed to send notifications");
+    },
+  });
+
+  const runAllJobsMutation = trpc.automation.runAllDueJobs.useMutation({
+    onSuccess: (results) => {
+      const successCount = results.filter((r: any) => r.success).length;
+      toast.success(`Ran ${successCount}/${results.length} jobs successfully`);
+      refetchStatus();
+      utils.invalidate();
+    },
+    onError: (error) => {
+      toast.error(error.message || "Failed to run jobs");
+    },
+  });
+
+  const formatDate = (date: Date | string | null | undefined) => {
+    if (!date) return "Never";
+    const d = new Date(date);
+    return d.toLocaleString();
+  };
+
+  const isAnyJobRunning = syncEventsMutation.isPending || updateScoresMutation.isPending || 
+                          sendNotificationsMutation.isPending || runAllJobsMutation.isPending;
+
+  return (
+    <div className="space-y-6">
+      {/* Automation Overview */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Zap className="w-5 h-5 text-primary" />
+            Automation Dashboard
+          </CardTitle>
+          <CardDescription>
+            Manage automated jobs for event syncing, social score updates, and user notifications.
+            Jobs run automatically on schedule, but you can trigger them manually here.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex gap-4 flex-wrap">
+            <Button
+              onClick={() => runAllJobsMutation.mutate()}
+              disabled={isAnyJobRunning}
+              className="gap-2"
+            >
+              {runAllJobsMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Play className="w-4 h-4" />
+              )}
+              Run All Due Jobs
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => refetchStatus()}
+              className="gap-2"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Refresh Status
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Job Cards */}
+      <div className="grid md:grid-cols-3 gap-6">
+        {/* Event Sync Job */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Calendar className="w-5 h-5 text-blue-500" />
+              Event Sync
+            </CardTitle>
+            <CardDescription>
+              Fetches comedy events from Ticketmaster API and syncs them to the database.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Last Run:</span>
+                <span>{statusLoading ? "..." : formatDate(jobStatus?.eventSync?.lastRun)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Next Run:</span>
+                <span>{statusLoading ? "..." : formatDate(jobStatus?.eventSync?.nextRun)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Frequency:</span>
+                <span>Daily</span>
+              </div>
+            </div>
+            <Button
+              onClick={() => syncEventsMutation.mutate()}
+              disabled={isAnyJobRunning}
+              className="w-full gap-2"
+              variant="secondary"
+            >
+              {syncEventsMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <RefreshCw className="w-4 h-4" />
+              )}
+              Sync Now
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Requires Ticketmaster API key. Add it in Settings → Secrets.
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Social Score Update Job */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <TrendingUp className="w-5 h-5 text-green-500" />
+              Social Scores
+            </CardTitle>
+            <CardDescription>
+              Updates trending and social scores for all comedians based on engagement metrics.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Last Run:</span>
+                <span>{statusLoading ? "..." : formatDate(jobStatus?.socialUpdate?.lastRun)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Next Run:</span>
+                <span>{statusLoading ? "..." : formatDate(jobStatus?.socialUpdate?.nextRun)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Frequency:</span>
+                <span>Weekly</span>
+              </div>
+            </div>
+            <Button
+              onClick={() => updateScoresMutation.mutate()}
+              disabled={isAnyJobRunning}
+              className="w-full gap-2"
+              variant="secondary"
+            >
+              {updateScoresMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <TrendingUp className="w-4 h-4" />
+              )}
+              Update Scores
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Uses simulated metrics. Connect real social APIs for live data.
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Notification Job */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Bell className="w-5 h-5 text-orange-500" />
+              Notifications
+            </CardTitle>
+            <CardDescription>
+              Sends notifications to users about upcoming shows from comedians they follow.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Last Run:</span>
+                <span>{statusLoading ? "..." : formatDate(jobStatus?.notificationCheck?.lastRun)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Next Run:</span>
+                <span>{statusLoading ? "..." : formatDate(jobStatus?.notificationCheck?.nextRun)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Frequency:</span>
+                <span>Every 6 hours</span>
+              </div>
+            </div>
+            <Button
+              onClick={() => sendNotificationsMutation.mutate()}
+              disabled={isAnyJobRunning}
+              className="w-full gap-2"
+              variant="secondary"
+            >
+              {sendNotificationsMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Bell className="w-4 h-4" />
+              )}
+              Send Notifications
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Checks for events in the next 7 days for followed comedians.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* API Key Setup Info */}
+      <Card className="border-dashed">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Settings className="w-5 h-5" />
+            API Configuration
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid md:grid-cols-2 gap-6">
+            <div>
+              <h4 className="font-semibold mb-2">Ticketmaster API</h4>
+              <p className="text-sm text-muted-foreground mb-3">
+                To enable automatic event syncing, you need a Ticketmaster API key.
+              </p>
+              <ol className="text-sm space-y-1 list-decimal list-inside text-muted-foreground">
+                <li>Visit <a href="https://developer.ticketmaster.com" target="_blank" rel="noopener" className="text-primary hover:underline">developer.ticketmaster.com</a></li>
+                <li>Create a free account and get your API key</li>
+                <li>Add it as <code className="bg-muted px-1 rounded">TICKETMASTER_API_KEY</code> in Settings → Secrets</li>
+              </ol>
+            </div>
+            <div>
+              <h4 className="font-semibold mb-2">Social Media APIs (Optional)</h4>
+              <p className="text-sm text-muted-foreground mb-3">
+                For real social media data, you can integrate these APIs:
+              </p>
+              <ul className="text-sm space-y-1 list-disc list-inside text-muted-foreground">
+                <li>Twitter/X API for mentions and followers</li>
+                <li>Instagram Graph API for engagement</li>
+                <li>YouTube Data API for subscriber counts</li>
+              </ul>
+              <p className="text-sm text-muted-foreground mt-2">
+                Currently using simulated metrics for the Hot List.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

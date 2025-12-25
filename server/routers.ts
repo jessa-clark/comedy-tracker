@@ -598,6 +598,58 @@ const adminRouter = router({
     }),
 });
 
+// ============ AUTOMATION ROUTER ============
+import { createSchedulerService } from "./services/scheduler";
+import { createTicketmasterService } from "./services/ticketmaster";
+import { createSocialMediaService } from "./services/socialMedia";
+
+const automationRouter = router({
+  // Get job status
+  getJobStatus: adminProcedure.query(async () => {
+    const scheduler = createSchedulerService(process.env.TICKETMASTER_API_KEY);
+    return scheduler.getJobStatus();
+  }),
+
+  // Manually trigger event sync
+  syncEvents: adminProcedure.mutation(async () => {
+    const apiKey = process.env.TICKETMASTER_API_KEY;
+    if (!apiKey) {
+      throw new TRPCError({
+        code: 'PRECONDITION_FAILED',
+        message: 'Ticketmaster API key not configured. Please add TICKETMASTER_API_KEY in Settings > Secrets.',
+      });
+    }
+    const scheduler = createSchedulerService(apiKey);
+    return scheduler.forceRunJob('eventSync');
+  }),
+
+  // Manually trigger social score update
+  updateSocialScores: adminProcedure.mutation(async () => {
+    const scheduler = createSchedulerService();
+    return scheduler.forceRunJob('socialUpdate');
+  }),
+
+  // Manually trigger notification job
+  sendNotifications: adminProcedure.mutation(async () => {
+    const scheduler = createSchedulerService();
+    return scheduler.forceRunJob('notifications');
+  }),
+
+  // Run all due jobs
+  runAllDueJobs: adminProcedure.mutation(async () => {
+    const scheduler = createSchedulerService(process.env.TICKETMASTER_API_KEY);
+    return scheduler.runDueJobs();
+  }),
+
+  // Get trending comedians from social service
+  getTrending: publicProcedure
+    .input(z.object({ limit: z.number().min(1).max(20).optional() }).optional())
+    .query(async ({ input }) => {
+      const socialService = createSocialMediaService();
+      return socialService.getTopTrending(input?.limit || 10);
+    }),
+});
+
 export const appRouter = router({
   system: systemRouter,
   auth: router({
@@ -613,6 +665,7 @@ export const appRouter = router({
   event: eventRouter,
   user: userRouter,
   admin: adminRouter,
+  automation: automationRouter,
 });
 
 export type AppRouter = typeof appRouter;

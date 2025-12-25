@@ -72,3 +72,23 @@
 - [x] Unit tests for core procedures
 - [x] Demo data seeding
 
+
+## Automation Features (New)
+
+### Real Event Data Integration
+- [x] Integrate Ticketmaster Discovery API for comedy events
+- [x] Auto-sync events from Ticketmaster to database
+- [x] Map Ticketmaster data to our event schema
+
+### Social Media Score Automation
+- [x] Create social media data fetching service
+- [x] Auto-update comedian trending scores
+- [x] Track engagement metrics from public sources
+
+### Scheduled Jobs
+- [x] Daily job to fetch new events from Ticketmaster
+- [x] Weekly job to update social/trending scores
+- [x] Notification job for followed comedian shows
+- [x] Admin dashboard for job status monitoring
+- [x] Unit tests for automation features (25 tests passing)
+
