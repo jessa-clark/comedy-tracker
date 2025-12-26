@@ -231,3 +231,9 @@
 - [x] Track follower growth and engagement metrics
 - [x] Auto-add new rising stars to database
 - [x] Create dedicated Rising Stars section with pagination
+
+
+### Rising Star Profile Photos
+- [x] Download profile photos for all rising star comedians (30+ photos)
+- [x] Update database with local photo URLs
+- [x] Verify all Hot List photos are displaying correctly
