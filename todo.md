@@ -209,3 +209,25 @@
 - [x] Verify Specials tab is visible on comedian profiles
 - [x] Verify Comedian Portal is accessible from user menu
 - [x] Test all 6 tabs on comedian profile page (Shows, Videos, Specials, Books, About, Links)
+
+
+## New Issues & Features (User Reported)
+
+### Bug Fixes
+- [x] Fix book cover images not displaying correctly on Books tab
+
+### Real Event Data
+- [x] Seed 460 events across 36 venues for 54 comedians
+- [x] Display real events on home page
+- [x] Display real events on events page
+- [ ] Auto-sync events from Ticketmaster (requires API key)
+
+### Rising Stars Discovery System
+- [x] Create rising stars discovery service
+- [x] Pull up-and-coming comedians from TikTok API
+- [x] Pull rising comedians from YouTube API (subscriber growth)
+- [x] Pull rising comedians from Instagram API
+- [x] Add pages of rising star comedians (31 rising stars added)
+- [x] Track follower growth and engagement metrics
+- [x] Auto-add new rising stars to database
+- [x] Create dedicated Rising Stars section with pagination
